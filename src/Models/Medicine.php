@@ -185,4 +185,51 @@ final class Medicine
             ->query('SELECT DISTINCT category FROM medicines ORDER BY category')
             ->fetchAll(PDO::FETCH_COLUMN);
     }
+
+    /**
+     * Highest stock items, used by the dashboard's "top stock" card.
+     */
+    public static function topStock(int $limit = 5): array
+    {
+        $limit = max(1, min(20, $limit));
+
+        return Database::pdo()->query(
+            'SELECT name, category, stock
+             FROM medicines
+             ORDER BY stock DESC, name ASC
+             LIMIT ' . $limit
+        )->fetchAll();
+    }
+
+    /**
+     * Daily expiry counts for the next few days, filled in for empty days.
+     */
+    public static function expiryTimeline(int $days = 7): array
+    {
+        $days = max(1, min(31, $days));
+        $last = $days - 1;
+
+        $rows = Database::pdo()->query(
+            'SELECT DATE(expiry_date) AS day, COUNT(*) AS total
+             FROM medicines
+             WHERE expiry_date >= CURDATE()
+               AND expiry_date <= DATE_ADD(CURDATE(), INTERVAL ' . $last . ' DAY)
+             GROUP BY DATE(expiry_date)'
+        )->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        $timeline = [];
+        for ($offset = 0; $offset < $days; $offset++) {
+            $date  = date('Y-m-d', strtotime('+' . $offset . ' days'));
+            $stamp = strtotime($date);
+
+            $timeline[] = [
+                'date'  => $date,
+                'day'   => (int) date('j', $stamp),
+                'label' => date('D', $stamp),
+                'count' => (int) ($rows[$date] ?? 0),
+            ];
+        }
+
+        return $timeline;
+    }
 }

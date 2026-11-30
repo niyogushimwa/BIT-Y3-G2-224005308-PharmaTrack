@@ -27,6 +27,9 @@ final class DashboardController
             'expiring'    => Medicine::expiringSoon(30, 6),
             'recent'      => StockAlert::recent(6),
             'categories'  => Medicine::byCategory(),
+            'trend'       => StockAlert::trend(7),
+            'expiryTrend' => Medicine::expiryTimeline(7),
+            'topStock'    => Medicine::topStock(5),
         ]);
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Config\Database;
+use PDO;
 
 final class StockAlert
 {
@@ -115,6 +116,37 @@ final class StockAlert
         ")->fetch();
 
         return array_map('intval', $row ?: ['active' => 0, 'low' => 0, 'expired' => 0]);
+    }
+
+    /**
+     * Daily alert counts for the last few days, filled in for empty days.
+     */
+    public static function trend(int $days = 7): array
+    {
+        $days = max(1, min(31, $days));
+        $last = $days - 1;
+
+        $rows = Database::pdo()->query(
+            'SELECT DATE(triggered_at) AS day, COUNT(*) AS total
+             FROM stock_alerts
+             WHERE triggered_at >= DATE_SUB(CURDATE(), INTERVAL ' . $last . ' DAY)
+             GROUP BY DATE(triggered_at)'
+        )->fetchAll(PDO::FETCH_KEY_PAIR);
+
+        $trend = [];
+        for ($offset = $last; $offset >= 0; $offset--) {
+            $date  = date('Y-m-d', strtotime('-' . $offset . ' days'));
+            $stamp = strtotime($date);
+
+            $trend[] = [
+                'date'  => $date,
+                'label' => date('D', $stamp),
+                'day'   => (int) date('j', $stamp),
+                'count' => (int) ($rows[$date] ?? 0),
+            ];
+        }
+
+        return $trend;
     }
 
     /**
